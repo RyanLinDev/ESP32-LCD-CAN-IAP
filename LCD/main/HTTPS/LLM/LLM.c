@@ -1,3 +1,4 @@
+#include "sdkconfig.h"
 #include "LLM.h"
 
 #include <stdbool.h>
@@ -11,15 +12,15 @@
 #define TAG "LLM"
 
 /* 后台任务栈尽量给大:cJSON + TLS 都吃栈 */
-#define LLM_TASK_STACK_SIZE 16384
+#define LLM_TASK_STACK_SIZE CONFIG_APP_LLM_TASK_STACK
 
 /* 请求体缓冲（JSON 序列化结果） */
-#define REQ_BUF_SIZE 1024
+#define REQ_BUF_SIZE CONFIG_APP_LLM_REQ_BUF
 static char req_buf[REQ_BUF_SIZE];
 
 /* 回答缓冲:流式解析出的 assistant 内容增量追加,供 UI 边收边显示。
  * 非实时大数据缓冲,按项目约定放 PSRAM。 */
-#define ANS_BUF_SIZE 4096
+#define ANS_BUF_SIZE CONFIG_APP_LLM_ANS_BUF
 EXT_RAM_BSS_ATTR static char ans_buf[ANS_BUF_SIZE];
 static volatile size_t ans_len;
 static volatile bool ans_ready;

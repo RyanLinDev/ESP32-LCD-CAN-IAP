@@ -1,3 +1,4 @@
+#include "sdkconfig.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "W25Q64.h"
@@ -29,9 +30,9 @@
 #define HTTP_OTA_URL_MAX 512U
 
 /* 响应缓冲区最大容量（字节）。 */
-#define HTTP_RESP_BUF_MAX 4096
+#define HTTP_RESP_BUF_MAX CONFIG_APP_HTTP_RESP_MAX
 /* 单次 HTTP 请求的超时时间（毫秒），覆盖 DNS/TCP/TLS 建连及收发。 */
-#define HTTP_REQUEST_TIMEOUT_MS 10000
+#define HTTP_REQUEST_TIMEOUT_MS CONFIG_APP_HTTP_TIMEOUT_MS
 
 typedef struct {
   char message[HTTP_OTA_MESSAGE_MAX];

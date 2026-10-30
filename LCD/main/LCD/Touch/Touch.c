@@ -1,3 +1,4 @@
+#include "sdkconfig.h"
 #include "Touch.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
@@ -12,10 +13,14 @@ static bool s_inited = false;
 #define TOUCH_X_RAW_RIGHT   588
 #define TOUCH_Y_RAW_TOP    3654
 #define TOUCH_Y_RAW_BOTTOM  424
-#define TOUCH_PRESS_THRESHOLD    80
-#define TOUCH_RELEASE_THRESHOLD  40
+#define TOUCH_PRESS_THRESHOLD   CONFIG_APP_TOUCH_PRESS_TH
+#define TOUCH_RELEASE_THRESHOLD CONFIG_APP_TOUCH_RELEASE_TH
+#ifdef CONFIG_APP_TOUCH_RAW_LOG
+#define TOUCH_RAW_LOG_ENABLE      1
+#else
 #define TOUCH_RAW_LOG_ENABLE      0
-#define TOUCH_SAMPLE_COUNT        5
+#endif
+#define TOUCH_SAMPLE_COUNT      CONFIG_APP_TOUCH_SAMPLES
 
 /* XPT2046 控制字节（差分模式，省电，PENIRQ 使能） */
 #define XPT_CMD_Z1   0xB1

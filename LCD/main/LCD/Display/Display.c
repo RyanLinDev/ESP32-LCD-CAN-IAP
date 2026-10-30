@@ -1,4 +1,5 @@
-﻿#include "Display.h"
+﻿#include "sdkconfig.h"
+#include "Display.h"
 #include "Timer/Timer.h"
 #include "driver/spi_master.h"
 #include "esp_err.h"
@@ -8,8 +9,8 @@
 
 /* SPI 时钟：40MHz，足够 ILI9341 全屏刷新 */
 #define SPI_HOST       SPI2_HOST
-#define SPI_FREQ_HZ    (40 * 1000 * 1000)
-#define SPI_MAX_TRANS  (32 * 1024)   /* 32KB，ESP32-S3 DMA 单次上限，一次传完一整块 */
+#define SPI_FREQ_HZ    ((int)(CONFIG_APP_LCD_SPI_FREQ_MHZ * 1000 * 1000))
+#define SPI_MAX_TRANS  ((int)(CONFIG_APP_LCD_SPI_MAX_TRANS_KB * 1024))
 
 spi_device_handle_t s_spi      = NULL;
 static uint16_t            s_width    = 240;

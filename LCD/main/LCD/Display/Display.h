@@ -1,15 +1,16 @@
 #ifndef DISPLAY_H
 #define DISPLAY_H
 
+#include "sdkconfig.h"
 #include "driver/gpio.h"
 #include <stdint.h>
 
-#define SCK GPIO_NUM_5
-#define SDI GPIO_NUM_6
-#define DC GPIO_NUM_7
-#define RESET GPIO_NUM_15
-#define CS GPIO_NUM_16
-#define LED GPIO_NUM_4
+#define SCK    ((gpio_num_t)CONFIG_APP_LCD_SCK)
+#define SDI    ((gpio_num_t)CONFIG_APP_LCD_SDI)
+#define DC     ((gpio_num_t)CONFIG_APP_LCD_DC)
+#define RESET  ((gpio_num_t)CONFIG_APP_LCD_RST)
+#define CS     ((gpio_num_t)CONFIG_APP_LCD_CS)
+#define LED    ((gpio_num_t)CONFIG_APP_LCD_BL)
 
 /* 显示方向（写入 0x36 寄存器，BGR=1）
  * 位定义：bit7 MY(上下) bit6 MX(左右) bit5 MV(行列交换) bit3 BGR

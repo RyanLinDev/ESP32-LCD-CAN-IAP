@@ -1,3 +1,4 @@
+#include "sdkconfig.h"
 #include <stddef.h>
 #include "cJson.h"
 #include "esp_err.h"
@@ -14,8 +15,8 @@
   "https://nf6fr9rxj9.re.qweatherapi.com/airquality/v1/current/"   \
   "39.92/116.41?lang=zh"
 
-#define WEATHER_RESPONSE_MAX 2048U
-#define AIR_RESPONSE_MAX 8192U
+#define WEATHER_RESPONSE_MAX CONFIG_APP_WEATHER_RESP_MAX
+#define AIR_RESPONSE_MAX     CONFIG_APP_AIR_RESP_MAX
 typedef struct weatherData {
   char text[32];
   double t_value;

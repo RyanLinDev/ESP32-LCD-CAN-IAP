@@ -1,0 +1,284 @@
+# LCD 上位机（ESP32-S3 + CAN IAP）工程配置
+#
+# 位置：main/Kconfig.projbuild —— ESP-IDF 会自动收集，改完跑
+#       idf.py menuconfig 即可在 "LCD 上位机配置" 菜单里点选。
+#
+# 约定：
+#   1. 这里只放"非敏感"的板级/时序/缓冲参数；WiFi 密码与各类 API Key
+#      仍然放在 main/secrets.h（不入库），绝不进 sdkconfig。
+#   2. 符号统一加 APP_ 前缀，避开 ESP-IDF 自带 CONFIG_LCD_*/CONFIG_CAN_*。
+#   3. 默认值 = 迁移前源码里的硬编码值，迁移后行为不变。
+#   4. Kconfig 只认 # 注释，不认 C 的 /* */。
+
+menu "LCD 上位机配置"
+
+    menu "1. 板级引脚（GPIO）"
+        comment "改这些之前先对照原理图；ESP32-S3 可用 GPIO 0~48（部分被 Flash/PSRAM 占用）"
+
+        menu "LCD（ILI9341，SPI2）"
+            config APP_LCD_SCK
+                int "SCK"
+                range 0 48
+                default 5
+            config APP_LCD_SDI
+                int "MOSI / SDI"
+                range 0 48
+                default 6
+            config APP_LCD_DC
+                int "DC"
+                range 0 48
+                default 7
+            config APP_LCD_RST
+                int "RESET"
+                range 0 48
+                default 15
+            config APP_LCD_CS
+                int "CS"
+                range 0 48
+                default 16
+            config APP_LCD_BL
+                int "背光 BL（PWM）"
+                range 0 48
+                default 4
+                help
+                  GPIO4，由 LEDC 输出 1kHz / 5bit PWM 调光，即 LED.h 里的
+                  LED_PWM_MAX_DUTY 那一路。GUI 亮度滑条改的就是它。
+        endmenu
+
+        menu "触摸（XPT2046，软件 SPI）"
+            config APP_TOUCH_IRQ
+                int "T_IRQ（PENIRQ）"
+                range 0 48
+                default 1
+            config APP_TOUCH_DO
+                int "T_DO（MISO）"
+                range 0 48
+                default 2
+            config APP_TOUCH_DIN
+                int "T_DIN（MOSI）"
+                range 0 48
+                default 42
+            config APP_TOUCH_CS
+                int "T_CS"
+                range 0 48
+                default 41
+            config APP_TOUCH_CLK
+                int "T_CLK"
+                range 0 48
+                default 40
+        endmenu
+
+        menu "W25Q64（SPI3）"
+            config APP_W25Q_MOSI
+                int "MOSI"
+                range 0 48
+                default 9
+            config APP_W25Q_SCLK
+                int "SCLK"
+                range 0 48
+                default 10
+            config APP_W25Q_MISO
+                int "MISO"
+                range 0 48
+                default 46
+            config APP_W25Q_CS
+                int "CS"
+                range 0 48
+                default 11
+        endmenu
+
+        menu "CAN（TWAI）与转向灯"
+            config APP_CAN_TX
+                int "CAN TX"
+                range 0 48
+                default 13
+            config APP_CAN_RX
+                int "CAN RX"
+                range 0 48
+                default 12
+            config APP_TURN_LEFT
+                int "左转向灯 GPIO"
+                range 0 48
+                default 17
+            config APP_TURN_RIGHT
+                int "右转向灯 GPIO"
+                range 0 48
+                default 18
+        endmenu
+    endmenu
+
+    menu "2. 显示与触摸参数"
+        config APP_LCD_SPI_FREQ_MHZ
+            int "LCD SPI 时钟（MHz）"
+            range 1 80
+            default 40
+            help
+              ILI9341 手册上限 10MHz 写周期，实测 40MHz 稳定；超过 60MHz
+              容易花屏，长排线尤其明显。
+
+        config APP_LCD_SPI_MAX_TRANS_KB
+            int "SPI 单次最大传输（KB）"
+            range 1 64
+            default 32
+            help
+              32KB 是 ESP32-S3 DMA 单次上限；一屏按 320×20 行分块刷新时
+              单块 12.8KB，一次就能传完。
+
+        config APP_LED_PWM_MAX_DUTY
+            int "背光 PWM 满量程（分辨率 2^n-1）"
+            range 15 255
+            default 31
+            help
+              31 = 5bit 分辨率（LEDC_TIMER_5_BIT）。GUI 亮度百分比按这个
+              数值折算，改大要同步确认 LEDC 的 duty_resolution。
+
+        config APP_LED_PWM_BOOT_DUTY
+            int "开机默认亮度"
+            range 0 APP_LED_PWM_MAX_DUTY
+            default 15
+
+        config APP_TOUCH_SAMPLES
+            int "触摸采样次数（取平均）"
+            range 1 16
+            default 5
+
+        config APP_TOUCH_PRESS_TH
+            int "按下压力阈值"
+            range 0 4095
+            default 80
+
+        config APP_TOUCH_RELEASE_TH
+            int "松开压力阈值"
+            range 0 4095
+            default 40
+            help
+              必须小于按下阈值，否则会抖。两者差值就是回滞区。
+    endmenu
+
+    menu "3. CAN 总线"
+        comment "CAN IAP 的帧 ID（0x600/0x610/0x620 与 0x601/0x611/0x621）绑定 STM32 侧固件，不开放配置"
+
+        comment "位时序公式：bitrate = APB(80MHz) / (BRP × (1 + TSEG1 + TSEG2))；默认 160/8/1 → 50 kbps"
+
+        config APP_CAN_TIMING_BRP
+            int "BRP（波特率分频）"
+            range 1 1024
+            default 160
+
+        config APP_CAN_TIMING_TSEG1
+            int "TSEG1"
+            range 1 16
+            default 8
+
+        config APP_CAN_TIMING_TSEG2
+            int "TSEG2"
+            range 1 8
+            default 1
+
+        config APP_CAN_TIMING_SJW
+            int "SJW"
+            range 1 4
+            default 2
+            help
+              采样点 = (1 + TSEG1) / (1 + TSEG1 + TSEG2)。改动前后都要和
+              对端节点（STM32F103）的位时序核对，否则 IAP 会整体失败。
+    endmenu
+
+    menu "4. 任务与栈"
+        config APP_TASK_CAN_STACK
+            int "CAN 任务栈（字节）"
+            range 2048 16384
+            default 4096
+        config APP_TASK_CAN_PRIO
+            int "CAN 任务优先级"
+            range 1 24
+            default 20
+
+        config APP_TASK_LVGL_STACK
+            int "LVGL 任务栈（字节）"
+            range 4096 32768
+            default 16384
+            help
+              LVGL 绘制吃栈，16KB 是实测能跑的下限附近，别往下调。
+
+        config APP_TASK_LVGL_PRIO
+            int "LVGL 任务优先级"
+            range 1 24
+            default 5
+
+        config APP_TASK_TIME_STACK
+            int "对时任务栈（字节）"
+            range 2048 16384
+            default 4096
+        config APP_TASK_TIME_PRIO
+            int "对时任务优先级"
+            range 1 24
+            default 5
+    endmenu
+
+    menu "5. 网络与云端"
+        config APP_NTP_SERVER1
+            string "NTP 服务器 1"
+            default "pool.ntp.org"
+        config APP_NTP_SERVER2
+            string "NTP 服务器 2"
+            default "cn.pool.ntp.org"
+        config APP_NTP_SERVER3
+            string "NTP 服务器 3"
+            default "ntp1.aliyun.com"
+
+        config APP_HTTP_TIMEOUT_MS
+            int "HTTP 单次请求超时（ms）"
+            range 1000 60000
+            default 10000
+
+        config APP_HTTP_RESP_MAX
+            int "HTTP 响应缓冲（字节）"
+            range 1024 16384
+            default 4096
+
+        config APP_WEATHER_RESP_MAX
+            int "和风天气实时响应缓冲（字节）"
+            range 1024 8192
+            default 2048
+
+        config APP_AIR_RESP_MAX
+            int "和风天气空气质量响应缓冲（字节）"
+            range 2048 16384
+            default 8192
+
+        config APP_ONENET_REPORT_MS
+            int "OneNET 属性上报周期（ms）"
+            range 1000 300000
+            default 5000
+            help
+              周期越短流量越大；OneNET 免费实例按消息数计费，5s 已经比较激进。
+
+        config APP_LLM_TASK_STACK
+            int "LLM 后台任务栈（字节）"
+            range 8192 32768
+            default 16384
+            help
+              cJSON + TLS 都很吃栈，8KB 会栈溢出，峰值在解析流式响应时。
+
+        config APP_LLM_REQ_BUF
+            int "LLM 请求体缓冲（字节）"
+            range 512 8192
+            default 1024
+
+        config APP_LLM_ANS_BUF
+            int "LLM 回答缓冲（字节，放 PSRAM）"
+            range 1024 16384
+            default 4096
+    endmenu
+
+    menu "6. 调试"
+        config APP_TOUCH_RAW_LOG
+            bool "打印触摸原始 ADC 值"
+            default n
+            help
+              打开后每次采样都会 ESP_LOGI 一行，用于重新校准 XPT2046。
+              量产固件务必关闭：日志会拖慢触摸响应。
+    endmenu
+
+endmenu

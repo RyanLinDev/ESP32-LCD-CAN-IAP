@@ -1,6 +1,7 @@
 #ifndef W25Q64_H
 #define W25Q64_H
 
+#include "sdkconfig.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
@@ -16,10 +17,10 @@
 /* 使用 SPI3，避免占用 Flash/PSRAM 使用的 SPI0、SPI1 及 LCD 的 SPI2。 */
 #define W25Q64_SPI_HOST SPI3_HOST
 /* W25Q64 引脚：DI、CLK、DO、CS。 */
-#define W25Q64_PIN_MOSI GPIO_NUM_9
-#define W25Q64_PIN_SCLK GPIO_NUM_10
-#define W25Q64_PIN_MISO GPIO_NUM_46
-#define W25Q64_PIN_CS GPIO_NUM_11
+#define W25Q64_PIN_MOSI ((gpio_num_t)CONFIG_APP_W25Q_MOSI)
+#define W25Q64_PIN_SCLK ((gpio_num_t)CONFIG_APP_W25Q_SCLK)
+#define W25Q64_PIN_MISO ((gpio_num_t)CONFIG_APP_W25Q_MISO)
+#define W25Q64_PIN_CS   ((gpio_num_t)CONFIG_APP_W25Q_CS)
 #define W25Q64_SPI_CLOCK_HZ (20 * 1000 * 1000) /* 初始通信频率 20 MHz */
 
 #define W25Q64_CMD_JEDEC_ID 0x9F /* 读取厂商、型号和容量 ID */

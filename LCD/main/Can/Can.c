@@ -10,6 +10,7 @@
  *    校验->激活"流程，并用进度/状态接口供 UI 展示。
  */
 
+#include "sdkconfig.h"
 #include "Can.h"
 #include <inttypes.h>
 #include <stddef.h>
@@ -308,9 +309,14 @@ bool Can_init(void) {
   }
   xSemaphoreGive(s_rx_sem); /* 初始化为"接收权空闲" */
   twai_general_config_t cfg1 =
-      TWAI_GENERAL_CONFIG_DEFAULT(GPIO_NUM_13, GPIO_NUM_12, TWAI_MODE_NORMAL);
+      TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)CONFIG_APP_CAN_TX,
+                                 (gpio_num_t)CONFIG_APP_CAN_RX, TWAI_MODE_NORMAL);
   twai_timing_config_t cfg2 = {
-      .brp = 160, .tseg_1 = 8, .tseg_2 = 1, .sjw = 2, .triple_sampling = false};
+      .brp = CONFIG_APP_CAN_TIMING_BRP,
+      .tseg_1 = CONFIG_APP_CAN_TIMING_TSEG1,
+      .tseg_2 = CONFIG_APP_CAN_TIMING_TSEG2,
+      .sjw = CONFIG_APP_CAN_TIMING_SJW,
+      .triple_sampling = false};
   twai_filter_config_t cfg3 = TWAI_FILTER_CONFIG_ACCEPT_ALL();
 
   esp_err_t err = twai_driver_install(&cfg1, &cfg2, &cfg3);

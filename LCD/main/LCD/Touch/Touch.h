@@ -1,15 +1,16 @@
 #ifndef TOUCH_H
 #define TOUCH_H
 
+#include "sdkconfig.h"
 #include "driver/gpio.h"
 #include <stdint.h>
 #include <stdbool.h>
 
-#define T_IRQ  GPIO_NUM_1
-#define T_DO   GPIO_NUM_2
-#define T_DIN  GPIO_NUM_42
-#define T_CS   GPIO_NUM_41
-#define T_CLK  GPIO_NUM_40
+#define T_IRQ  ((gpio_num_t)CONFIG_APP_TOUCH_IRQ)
+#define T_DO   ((gpio_num_t)CONFIG_APP_TOUCH_DO)
+#define T_DIN  ((gpio_num_t)CONFIG_APP_TOUCH_DIN)
+#define T_CS   ((gpio_num_t)CONFIG_APP_TOUCH_CS)
+#define T_CLK  ((gpio_num_t)CONFIG_APP_TOUCH_CLK)
 
 #define TOUCH_X_MAX  320
 #define TOUCH_Y_MAX  240

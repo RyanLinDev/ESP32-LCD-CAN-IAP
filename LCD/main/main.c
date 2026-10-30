@@ -13,6 +13,7 @@
  *       并周期性把系统时间同步到 UI 显示。
  */
 
+#include "sdkconfig.h"
 #include <inttypes.h>
 #include <stdlib.h>
 #include "Can.h"
@@ -82,9 +83,12 @@ void app_main(void) {
   }
 
   /* 创建任务：CAN 处理固定在核心 0，LVGL 刷新固定在核心 1，网络对时固定在核心 0 */
-  xTaskCreatePinnedToCore(Can_task, "Can", 4096, NULL, 20, NULL, 0);
-  xTaskCreatePinnedToCore(lvgl_task, "lvgl", 16 * 1024, NULL, 5, NULL, 1);
-  xTaskCreatePinnedToCore(Time_task, "time", 4096, NULL, 5, NULL, 0);
+  xTaskCreatePinnedToCore(Can_task, "Can", CONFIG_APP_TASK_CAN_STACK,
+                          NULL, CONFIG_APP_TASK_CAN_PRIO, NULL, 0);
+  xTaskCreatePinnedToCore(lvgl_task, "lvgl", CONFIG_APP_TASK_LVGL_STACK,
+                          NULL, CONFIG_APP_TASK_LVGL_PRIO, NULL, 1);
+  xTaskCreatePinnedToCore(Time_task, "time", CONFIG_APP_TASK_TIME_STACK,
+                          NULL, CONFIG_APP_TASK_TIME_PRIO, NULL, 0);
 }
 
 /* LVGL 任务：周期性刷新 UI，并限制延迟以让出 CPU 给 IDLE/WDT */

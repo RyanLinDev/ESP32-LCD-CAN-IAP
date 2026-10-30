@@ -1,3 +1,4 @@
+#include "sdkconfig.h"
 #include "onenet.h"
 
 #include <stdio.h>
@@ -8,7 +9,7 @@
 #include "freertos/FreeRTOS.h"
 
 #define TAG "mqtt"
-#define REPORT_PERIOD_US (5 * 1000 * 1000) /* 上报周期 5s */
+#define REPORT_PERIOD_US ((uint32_t)CONFIG_APP_ONENET_REPORT_MS * 1000U) /* 上报周期，menuconfig 可调 */
 
 static char token[256];
 static esp_mqtt_client_handle_t client;

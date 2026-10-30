@@ -1,12 +1,13 @@
 #ifndef NOW_H
 #define NOW_H
 
+#include "sdkconfig.h"
 #include <stdbool.h>
 #include <stdint.h>
 
-#define name1 "pool.ntp.org"
-#define name2 "cn.pool.ntp.org"
-#define name3 "ntp1.aliyun.com"
+#define name1 CONFIG_APP_NTP_SERVER1
+#define name2 CONFIG_APP_NTP_SERVER2
+#define name3 CONFIG_APP_NTP_SERVER3
 
 /* 启动 SNTP 同步（内部防重复初始化，仅在 WiFi 连接后调用有效） */
 void now_sync_start(void);

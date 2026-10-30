@@ -7,12 +7,13 @@
  *  - GPIO17/18 作为普通推挽输出，分别控制左/右转向灯（1=亮）。
  */
 
+#include "sdkconfig.h"
 #include "LED.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
 
-#define TURN_LEFT_GPIO  GPIO_NUM_17       /* 左转向灯 GPIO */
-#define TURN_RIGHT_GPIO GPIO_NUM_18       /* 右转向灯 GPIO */
+#define TURN_LEFT_GPIO  ((gpio_num_t)CONFIG_APP_TURN_LEFT)   /* 左转向灯 GPIO */
+#define TURN_RIGHT_GPIO ((gpio_num_t)CONFIG_APP_TURN_RIGHT)  /* 右转向灯 GPIO */
 
 static const char* TAG = "LED";
 
@@ -49,7 +50,7 @@ static esp_err_t turn_signal_init(void) {
  */
 static esp_err_t timer_init() {
   /* 先把 GPIO4 配置为输出，避免 PWM 启动前引脚悬空 */
-  esp_err_t err = gpio_set_direction(GPIO_NUM_4, GPIO_MODE_OUTPUT);
+  esp_err_t err = gpio_set_direction((gpio_num_t)CONFIG_APP_LCD_BL, GPIO_MODE_OUTPUT);
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "GPIO4 output config failed: %s", esp_err_to_name(err));
     return err;
@@ -70,7 +71,7 @@ static esp_err_t timer_init() {
   /* 配置 LEDC 通道：通道 1 绑定 GPIO4，初始占空比为满量程（全亮） */
   ledc_channel_config_t channle_cfg = {.channel = LEDC_CHANNEL_1,
                                        .duty = LED_PWM_MAX_DUTY,
-                                       .gpio_num = GPIO_NUM_4,
+                                       .gpio_num = (gpio_num_t)CONFIG_APP_LCD_BL,
                                        .speed_mode = LEDC_LOW_SPEED_MODE,
                                        .timer_sel = LEDC_TIMER_1};
   err = ledc_channel_config(&channle_cfg);

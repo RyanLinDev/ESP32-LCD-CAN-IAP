@@ -1,11 +1,12 @@
+#include "sdkconfig.h"
 #include <stdbool.h>
 #include "driver/gptimer_etm.h"
 #include "driver/gptimer_types.h"
 #include "driver/ledc.h"
 
 /* PWM 最大占空比（5bit 分辨率满量程）与开机默认亮度，供 UI 共用 */
-#define LED_PWM_MAX_DUTY 31U
-#define LED_PWM_DEFAULT_DUTY 15U
+#define LED_PWM_MAX_DUTY     ((uint32_t)CONFIG_APP_LED_PWM_MAX_DUTY)
+#define LED_PWM_DEFAULT_DUTY ((uint32_t)CONFIG_APP_LED_PWM_BOOT_DUTY)
 
 esp_err_t setLED(uint32_t duty);
 uint32_t getLED(void);
