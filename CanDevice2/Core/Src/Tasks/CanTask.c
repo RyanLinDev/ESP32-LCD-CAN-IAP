@@ -1,3 +1,4 @@
+#include "app_health.h"
 #include "CANProtocol.h"
 #include "FreeRTOS.h"
 #include "HCSR04.h"
@@ -316,6 +317,7 @@ void StartCANTask(void *argument) {
   osDelay(1000); /*串口发送后延时1s*/
 
   while (1) {
+    AppHealth_Mark(APP_HEALTH_BIT_CAN);
     tick += 500;
     /*从队列中取数据*/
     GetLatestSample(&s_lastSample);

@@ -52,6 +52,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/DHT11.c
     Core/Src/GL5528.c
     Core/Src/NTC.c
+    Core/Src/iap_state.c
+    Core/Src/app_health.c
+    Core/Src/iap_confirm.c
 
     # TinyRTOS (user kernel)
     Core/rtos/kernel.c
