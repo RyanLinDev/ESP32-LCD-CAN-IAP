@@ -9,6 +9,7 @@
  *   - DHT11 读取频率    : 交替执行（每 2 个周期读一次，降低慢速传感器占用）
  *   - 队列              : EnvironmentQueue（长度 1，保留最新快照，供 CanTask 消费）
  * ========================================================================== */
+#include "app_health.h"
 #include "Environment.h"
 #include "CANProtocol.h"
 #include "cmsis_os.h"
@@ -58,6 +59,7 @@ void StartEnvironmentTask(void *argument) {
   }
 
   for (;;) {
+    AppHealth_Mark(APP_HEALTH_BIT_ENV);
     Environment_Read(&environment_data, read_dht11);
     read_dht11 = (uint8_t)!read_dht11; /* 交替读取 DHT11 */
 

@@ -27,6 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include "MPU6050.h"
 #include "HCSR04.h"
+#include "iap_confirm.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -66,6 +67,13 @@ const osThreadAttr_t CANTask_attributes = {
 osThreadId_t UltrasonicTaskHandle;
 const osThreadAttr_t UltrasonicTask_attributes = {
   .name = "UltrasonicTask",
+  .stack_size = 256 * 4,
+  .priority = (osPriority_t) osPriorityLow,
+};
+/* Definitions for IAPConfirmTask */
+osThreadId_t IAPConfirmTaskHandle;
+const osThreadAttr_t IAPConfirmTask_attributes = {
+  .name = "IAPConfirmTask",
   .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityLow,
 };
@@ -133,6 +141,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of UltrasonicTask */
   UltrasonicTaskHandle = osThreadNew(StartUltrasonicTask, NULL, &UltrasonicTask_attributes);
+
+  /* creation of IAPConfirmTask */
+  IAPConfirmTaskHandle = osThreadNew(StartIapConfirmTask, NULL, &IAPConfirmTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

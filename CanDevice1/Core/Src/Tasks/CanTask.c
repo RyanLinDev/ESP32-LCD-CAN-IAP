@@ -9,6 +9,7 @@
  *   - 周期上报周期       : REPORT_PERIOD_MS (1000 ms)
  *   - 本任务读取 EnvironmentTask 发布的队列数据（队列长度 1，保留最新快照）
  * ========================================================================== */
+#include "app_health.h"
 #include "CANProtocol.h"
 #include "Environment.h"
 #include "can.h"
@@ -319,6 +320,7 @@ void StartCANTask(void *argument) {
   }
 
   for (;;) {
+    AppHealth_Mark(APP_HEALTH_BIT_CAN);
     GetLatestSample(&s_lastSample);
     HandleCanReceive();
     CheckFaults();

@@ -1,3 +1,4 @@
+#include "app_health.h"
 #include "FreeRTOS.h"
 #include "MPU6050.h"
 #include "cmsis_os.h"
@@ -26,6 +27,7 @@ void StartMPU6050Task(void *argument) {
   }
 
   for (;;) {
+    AppHealth_Mark(APP_HEALTH_BIT_MPU6050);
     if (!mpu6050_fault) {
       MPU6050_ReadAccel(&mpu_data.ax, &mpu_data.ay, &mpu_data.az);
       MPU6050_ReadGyro(&mpu_data.gx, &mpu_data.gy, &mpu_data.gz);

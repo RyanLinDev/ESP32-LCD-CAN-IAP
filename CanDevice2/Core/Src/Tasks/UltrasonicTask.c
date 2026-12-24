@@ -1,3 +1,4 @@
+#include "app_health.h"
 #include "FreeRTOS.h"
 #include "HCSR04.h"
 #include "SSD1306.h"
@@ -34,6 +35,7 @@ void StartUltrasonicTask(void *argument) {
 
 
   for (;;) {
+    AppHealth_Mark(APP_HEALTH_BIT_ULTRASONIC);
     /* 触发一次测量 */
     HCSR04_StartMeasure(&g_hcsr04);
 

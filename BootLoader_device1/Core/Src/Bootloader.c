@@ -17,6 +17,7 @@
  */
 
 #include "BootLoader.h"
+#include "iap_state.h"
 #include "can.h"
 #include "stm32f1xx_hal_can.h"
 #include "stm32f1xx_hal_pwr.h"
@@ -50,33 +51,7 @@ static uint16_t s_block;     /*!< 最近一次成功写入的数据块号 */
 static uint8_t s_have_block; /*!< 是否已成功写入过至少一个数据块 */
 static uint32_t s_image_len; /*!< 固件总长度（字节数，由 IAP_START 下发） */
 static uint16_t s_image_crc; /*!< 固件期望 CRC16 校验值（由 IAP_START 下发） */
-
-static uint8_t app_is_marked_valid(void) {
-  return *(volatile const uint16_t*)BL_FLAG_ADDR == BL_VALID_FLAG;
-}
-
-static uint8_t app_mark_invalid(void) {
-  FLASH_EraseInitTypeDef erase = {0};
-  uint32_t page_error = 0U;
-  if (HAL_FLASH_Unlock() != HAL_OK) return 0U;
-  erase.TypeErase = FLASH_TYPEERASE_PAGES;
-  erase.Banks = FLASH_BANK_1;
-  erase.PageAddress = BL_FLAG_PAGE_ADDR;
-  erase.NbPages = 1U;
-  HAL_StatusTypeDef status = HAL_FLASHEx_Erase(&erase, &page_error);
-  HAL_FLASH_Lock();
-  return status == HAL_OK;
-}
-
-static uint8_t app_mark_valid(void) {
-  uint8_t ok = 0U;
-  if (HAL_FLASH_Unlock() == HAL_OK) {
-    ok = HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, BL_FLAG_ADDR,
-                           BL_VALID_FLAG) == HAL_OK;
-    HAL_FLASH_Lock();
-  }
-  return ok;
-}
+static uint8_t s_jump_allowed;
 
 /**
  * @brief  跳转到用户 APP 程序
@@ -84,7 +59,9 @@ static uint8_t app_mark_valid(void) {
  * @warning 跳转前会彻底关闭外设、中断并重设向量表
  */
 void BootLoader_JumpToApp(void) {
-  if (app_is_marked_valid() == 0U) return;
+  if (s_jump_allowed == 0U) return;
+  const iap_state_t state = IapState_Current();
+  if (state != IAP_STATE_CONFIRMED && state != IAP_STATE_TRIAL) return;
   /* 从 APP 起始地址读取初始栈指针和复位向量 */
   uint32_t app_sp = *(volatile uint32_t *)APP_START_ADDR;
   uint32_t app_pc = *(volatile uint32_t *)(APP_START_ADDR + 4U);
@@ -92,11 +69,15 @@ void BootLoader_JumpToApp(void) {
 
   /* 合法性校验：栈指针必须在 SRAM 区间(0x20000000~0x20005000)内且 4 字节对齐 */
   if (app_sp < 0x20000000U || app_sp > 0x20005000U || (app_sp & 3U) != 0U) {
+    (void)IapState_MarkRecovery();
+    s_jump_allowed = 0U;
     return;
   }
   /* 合法性校验：复位向量必须在 APP 区范围内，且为 Thumb 指令（最低位为 1） */
   if (app_pc < APP_START_ADDR || app_pc >= APP_END_ADDR ||
       (app_pc & 1U) == 0U) {
+    (void)IapState_MarkRecovery();
+    s_jump_allowed = 0U;
     return;
   }
 
@@ -163,6 +144,10 @@ static uint16_t get_magic(void) {
   __HAL_RCC_BKP_CLK_ENABLE();
   HAL_PWR_EnableBkUpAccess();
   return (uint16_t)BKP->DR1;
+}
+
+uint8_t BootLoader_CanJump(void) {
+  return s_jump_allowed;
 }
 
 /**
@@ -275,18 +260,23 @@ static void handle_control(const uint8_t *data) {
     s_block = 0U;         /* 重置块计数 */
     s_have_block = 0U;    /* 尚未接收任何数据块 */
     s_verified = 0U;      /* 复位校验状态 */
-    /* 长度合法且擦除成功才激活会话 */
-    s_active = s_image_len != 0U &&
-               s_image_len <= APP_END_ADDR - APP_START_ADDR &&
-               app_mark_invalid() && erase_app();
-    send_ack(command, s_active != 0U ? IAP_READY : IAP_ERR_FLASH, 0U);
+    s_active = 0U;
+    s_jump_allowed = 0U;
+    if (s_image_len == 0U ||
+        s_image_len > APP_END_ADDR - APP_START_ADDR ||
+        !IapState_BeginUpgrade() || !erase_app()) {
+      send_ack(command, IAP_ERR_FLASH, 0U);
+    } else {
+      s_active = 1U;
+      send_ack(command, IAP_READY, 0U);
+    }
   } else if (command == IAP_FINISH) {
     /* 结束：对整个已写入的固件做 CRC16 校验 */
     if (s_active == 0U || s_image_len == 0U)
       send_ack(command, IAP_ERR_LENGTH, 0U); /* 会话无效或长度为 0 */
     else if (crc16((const uint8_t *)APP_START_ADDR, s_image_len) != s_image_crc)
       send_ack(command, IAP_ERR_CRC, 1U); /* 校验不匹配，retry=1 提示重传 */
-    else if (app_mark_valid() == 0U)
+    else if (valid_app() == 0U || !IapState_MarkTrialReady())
       send_ack(command, IAP_ERR_FLASH, 0U);
     else {
       s_verified = 1U; /* CRC 与持久化有效标志均已通过 */
@@ -373,8 +363,50 @@ void CAN_IAP_Init(void) {
       HAL_CAN_Start(&hcan) != HAL_OK) {
     Error_Handler();
   }
-  /* 魔数判断是否需要留在 BootLoader 进行升级 */
-  s_active = get_magic() == BL_IAP_MAGIC ? 1U : 0U;
+  s_active = 0U;
+  s_verified = 0U;
+  s_jump_allowed = 0U;
+
+  IapState_Load();
+  iap_state_t state = IapState_Current();
+  if (get_magic() == BL_IAP_MAGIC) {
+    if (state != IAP_STATE_UPGRADING) {
+      (void)IapState_BeginUpgrade();
+    }
+    return;
+  }
+
+  if (!IapState_HasRecord() && state == IAP_STATE_INVALID &&
+      *(volatile const uint16_t *)IAP_STATE_LEGACY_FLAG_ADDR ==
+          (uint16_t)IAP_STATE_LEGACY_VALID &&
+      valid_app() != 0U) {
+    if (IapState_Append(IAP_STATE_CONFIRMED, 0U)) {
+      state = IapState_Current();
+    }
+  }
+
+  switch (state) {
+    case IAP_STATE_CONFIRMED:
+      if (valid_app() != 0U) {
+        s_jump_allowed = 1U;
+      } else {
+        (void)IapState_MarkRecovery();
+      }
+      break;
+    case IAP_STATE_TRIAL:
+      if (valid_app() == 0U) {
+        (void)IapState_MarkRecovery();
+      } else if (IapState_NextTrialBoot()) {
+        s_jump_allowed = 1U;
+      }
+      break;
+    case IAP_STATE_UPGRADING:
+    case IAP_STATE_RECOVERY:
+    case IAP_STATE_INVALID:
+    default:
+      s_jump_allowed = 0U;
+      break;
+  }
 }
 
 /**
@@ -402,5 +434,5 @@ void CAN_IAP_Process(void) {
  * @note   用于主循环决定是否调用 BootLoader_JumpToApp 跳转 APP
  */
 uint8_t CAN_IAP_IsActive(void) {
-  return s_active != 0U || get_magic() == BL_IAP_MAGIC;
+  return s_active;
 }

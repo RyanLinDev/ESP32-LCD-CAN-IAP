@@ -9,8 +9,6 @@
 #define APP_END_ADDR 0x08010000UL
 #define BL_FLASH_PAGE_SIZE 0x00000400UL
 #define BL_FLAG_PAGE_ADDR (BL_FLASH_BASE + BL_SIZE - BL_FLASH_PAGE_SIZE)
-#define BL_FLAG_ADDR (BL_FLASH_BASE + BL_SIZE - 2U)
-#define BL_VALID_FLAG 0xA55AU
 #define BL_CAN_CTRL 0x601U
 #define BL_CAN_ACK 0x611U
 #define BL_CAN_DATA 0x621U
@@ -21,6 +19,7 @@ typedef void (*pFunction)(void);
 void CAN_IAP_Init(void);
 void CAN_IAP_Process(void);
 uint8_t CAN_IAP_IsActive(void);
+uint8_t BootLoader_CanJump(void);
 void BootLoader_JumpToApp(void);
 
 #endif
