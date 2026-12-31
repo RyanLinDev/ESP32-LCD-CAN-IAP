@@ -117,7 +117,7 @@ int main(void)
       HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
       led_tick = HAL_GetTick();
     }
-    if (CAN_IAP_IsActive() == 0U && (HAL_GetTick() - boot_tick) >= 3000U) {
+    if (BootLoader_CanJump() != 0U && (HAL_GetTick() - boot_tick) >= 3000U) {
       BootLoader_JumpToApp();
     }
     HAL_Delay(1U);

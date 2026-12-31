@@ -26,6 +26,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "Environment.h"
+#include "iap_confirm.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -60,6 +61,13 @@ const osThreadAttr_t CANTask_attributes = {
   .name = "CANTask",
   .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityHigh,
+};
+/* Definitions for IAPConfirmTask */
+osThreadId_t IAPConfirmTaskHandle;
+const osThreadAttr_t IAPConfirmTask_attributes = {
+  .name = "IAPConfirmTask",
+  .stack_size = 256 * 4,
+  .priority = (osPriority_t) osPriorityLow,
 };
 /* Definitions for EnvironmentQueue */
 osMessageQueueId_t EnvironmentQueueHandle;
@@ -113,6 +121,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of CANTask */
   CANTaskHandle = osThreadNew(StartCANTask, NULL, &CANTask_attributes);
+
+  /* creation of IAPConfirmTask */
+  IAPConfirmTaskHandle = osThreadNew(StartIapConfirmTask, NULL, &IAPConfirmTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

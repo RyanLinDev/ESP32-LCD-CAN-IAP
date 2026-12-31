@@ -1,4 +1,5 @@
 #include "BootLoader.h"
+#include "iap_state.h"
 #include "can.h"
 #include "stm32f1xx_hal_can.h"
 #include "stm32f1xx_hal_pwr.h"
@@ -29,46 +30,26 @@ static uint16_t s_block;
 static uint8_t s_have_block;
 static uint32_t s_image_len;
 static uint16_t s_image_crc;
-
-static uint8_t app_is_marked_valid(void) {
-  return *(volatile const uint16_t*)BL_FLAG_ADDR == BL_VALID_FLAG;
-}
-
-static uint8_t app_mark_invalid(void) {
-  FLASH_EraseInitTypeDef erase = {0};
-  uint32_t page_error = 0U;
-  if (HAL_FLASH_Unlock() != HAL_OK) return 0U;
-  erase.TypeErase = FLASH_TYPEERASE_PAGES;
-  erase.Banks = FLASH_BANK_1;
-  erase.PageAddress = BL_FLAG_PAGE_ADDR;
-  erase.NbPages = 1U;
-  HAL_StatusTypeDef status = HAL_FLASHEx_Erase(&erase, &page_error);
-  HAL_FLASH_Lock();
-  return status == HAL_OK;
-}
-
-static uint8_t app_mark_valid(void) {
-  uint8_t ok = 0U;
-  if (HAL_FLASH_Unlock() == HAL_OK) {
-    ok = HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, BL_FLAG_ADDR,
-                           BL_VALID_FLAG) == HAL_OK;
-    HAL_FLASH_Lock();
-  }
-  return ok;
-}
+static uint8_t s_jump_allowed;
 
 void BootLoader_JumpToApp(void) {
-  if (app_is_marked_valid() == 0U) return;
+  if (s_jump_allowed == 0U) return;
+  const iap_state_t state = IapState_Current();
+  if (state != IAP_STATE_CONFIRMED && state != IAP_STATE_TRIAL) return;
   uint32_t app_sp = *(volatile uint32_t *)APP_START_ADDR;
   uint32_t app_pc = *(volatile uint32_t *)(APP_START_ADDR + 4U);
   pFunction jump;
 
   if (app_sp < 0x20000000U || app_sp > 0x20005000U ||
       (app_sp & 3U) != 0U) {
+    (void)IapState_MarkRecovery();
+    s_jump_allowed = 0U;
     return;
   }
   if (app_pc < APP_START_ADDR || app_pc >= APP_END_ADDR ||
       (app_pc & 1U) == 0U) {
+    (void)IapState_MarkRecovery();
+    s_jump_allowed = 0U;
     return;
   }
 
@@ -114,6 +95,10 @@ static uint16_t get_magic(void) {
   __HAL_RCC_BKP_CLK_ENABLE();
   HAL_PWR_EnableBkUpAccess();
   return (uint16_t)BKP->DR1;
+}
+
+uint8_t BootLoader_CanJump(void) {
+  return s_jump_allowed;
 }
 
 static void send_ack(uint8_t command, uint8_t status, uint8_t retry) {
@@ -187,15 +172,21 @@ static void handle_control(const uint8_t *data) {
     s_block = 0U;
     s_have_block = 0U;
     s_verified = 0U;
-    s_active = s_image_len != 0U &&
-                s_image_len <= APP_END_ADDR - APP_START_ADDR &&
-                app_mark_invalid() && erase_app();
-    send_ack(command, s_active != 0U ? IAP_READY : IAP_ERR_FLASH, 0U);
+    s_active = 0U;
+    s_jump_allowed = 0U;
+    if (s_image_len == 0U ||
+        s_image_len > APP_END_ADDR - APP_START_ADDR ||
+        !IapState_BeginUpgrade() || !erase_app()) {
+      send_ack(command, IAP_ERR_FLASH, 0U);
+    } else {
+      s_active = 1U;
+      send_ack(command, IAP_READY, 0U);
+    }
   } else if (command == IAP_FINISH) {
     if (s_active == 0U || s_image_len == 0U) send_ack(command, IAP_ERR_LENGTH, 0U);
     else if (crc16((const uint8_t *)APP_START_ADDR, s_image_len) != s_image_crc)
       send_ack(command, IAP_ERR_CRC, 1U);
-    else if (app_mark_valid() == 0U)
+    else if (valid_app() == 0U || !IapState_MarkTrialReady())
       send_ack(command, IAP_ERR_FLASH, 0U);
     else { s_verified = 1U; send_ack(command, IAP_VERIFY_OK, 0U); }
   } else if (command == IAP_ACTIVATE) {
@@ -253,7 +244,50 @@ void CAN_IAP_Init(void) {
   if (HAL_CAN_ConfigFilter(&hcan, &filter) != HAL_OK || HAL_CAN_Start(&hcan) != HAL_OK) {
     Error_Handler();
   }
-  s_active = get_magic() == BL_IAP_MAGIC ? 1U : 0U;
+  s_active = 0U;
+  s_verified = 0U;
+  s_jump_allowed = 0U;
+
+  IapState_Load();
+  iap_state_t state = IapState_Current();
+  if (get_magic() == BL_IAP_MAGIC) {
+    if (state != IAP_STATE_UPGRADING) {
+      (void)IapState_BeginUpgrade();
+    }
+    return;
+  }
+
+  if (!IapState_HasRecord() && state == IAP_STATE_INVALID &&
+      *(volatile const uint16_t *)IAP_STATE_LEGACY_FLAG_ADDR ==
+          (uint16_t)IAP_STATE_LEGACY_VALID &&
+      valid_app() != 0U) {
+    if (IapState_Append(IAP_STATE_CONFIRMED, 0U)) {
+      state = IapState_Current();
+    }
+  }
+
+  switch (state) {
+    case IAP_STATE_CONFIRMED:
+      if (valid_app() != 0U) {
+        s_jump_allowed = 1U;
+      } else {
+        (void)IapState_MarkRecovery();
+      }
+      break;
+    case IAP_STATE_TRIAL:
+      if (valid_app() == 0U) {
+        (void)IapState_MarkRecovery();
+      } else if (IapState_NextTrialBoot()) {
+        s_jump_allowed = 1U;
+      }
+      break;
+    case IAP_STATE_UPGRADING:
+    case IAP_STATE_RECOVERY:
+    case IAP_STATE_INVALID:
+    default:
+      s_jump_allowed = 0U;
+      break;
+  }
 }
 
 void CAN_IAP_Process(void) {
@@ -268,5 +302,5 @@ void CAN_IAP_Process(void) {
 }
 
 uint8_t CAN_IAP_IsActive(void) {
-  return s_active != 0U || get_magic() == BL_IAP_MAGIC;
+  return s_active;
 }

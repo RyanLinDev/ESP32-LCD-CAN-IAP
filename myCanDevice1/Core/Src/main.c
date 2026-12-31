@@ -27,6 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include <string.h>
 #include "DHT11.h"
+#include "iap_confirm.h"
 #include "kernel.h"
 /* USER CODE END Includes */
 
@@ -104,6 +105,7 @@ int main(void)
   /* Create the application tasks (higher number = higher priority) */
   task_create(StartEnvironmentTask, NULL, 2);
   task_create(StartCANTask, NULL, 3);
+  task_create(StartIapConfirmTask, NULL, 1);
 
   /* Start TinyRTOS scheduler (never returns) */
   os_start();

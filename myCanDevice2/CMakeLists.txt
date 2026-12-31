@@ -50,6 +50,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/Tasks/CanTask.c
     Core/Src/Tasks/MPU6050Task.c
     Core/Src/Tasks/UltrasonicTask.c
+    Core/Src/iap_state.c
+    Core/Src/app_health.c
+    Core/Src/iap_confirm.c
 
     # TinyRTOS (Core/rtos) + CMSIS-RTOS2 compatibility layer
     Core/rtos/kernel.c
